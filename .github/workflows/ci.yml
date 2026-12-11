@@ -1,0 +1,61 @@
+# CI/CD pipeline for the glossary API.
+# GitHub runs this automatically every time code is pushed to the main branch.
+# Stages: build -> test -> package (Docker image) -> push to GitHub Container Registry
+
+name: CI/CD pipeline
+
+on:
+  push:
+    branches: [main]       # run on every push to main
+  workflow_dispatch:       # adds a "Run workflow" button on the Actions page
+
+jobs:
+  # ---------- Stage 1 and 2: build and test ----------
+  build-and-test:
+    runs-on: ubuntu-latest           # GitHub lends us a free Linux computer
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build (install libraries)
+        run: pip install -r requirements.txt
+
+      - name: Test
+        run: pytest -v
+
+  # ---------- Stage 3: package ----------
+  package:
+    needs: build-and-test            # only starts if the tests passed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write                # allows pushing the image to GitHub's registry
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Choose the image name (must be lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Build the Docker image
+        run: docker build -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+
+      - name: Check the container starts and /health answers
+        run: |
+          docker run -d --name smoke -p 8000:8000 "$IMAGE:latest"
+          sleep 5
+          curl --fail http://localhost:8000/health
+          docker rm -f smoke
+
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Push the image
+        run: |
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
