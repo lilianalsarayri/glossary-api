@@ -26,6 +26,17 @@ uvicorn app.main:app --reload
 
 Then open http://localhost:8000/docs to try the endpoints in the browser.
 
+## Run it with Docker
+
+Requires Docker Desktop.
+
+```bash
+docker compose up --build
+```
+
+Then open http://localhost:8000/docs. Press `Ctrl+C` to stop, or run
+`docker compose down` to remove the container.
+
 ## Run the tests
 
 ```bash

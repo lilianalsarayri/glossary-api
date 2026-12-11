@@ -1,0 +1,17 @@
+# Starts the whole system with one command:  docker compose up --build
+# For now it starts only the app. Later we will add Prometheus and Grafana here.
+
+services:
+  app:
+    build: .                 # build the box using the Dockerfile in this folder
+    container_name: glossary-api
+    ports:
+      - "8000:8000"          # laptop port 8000 -> box port 8000
+    environment:
+      STUDENT_NAME: "Lilian Alsrayri"
+    healthcheck:             # Docker asks /health every 15 seconds
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped  # if the app crashes, Docker starts it again
