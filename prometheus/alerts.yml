@@ -1,0 +1,22 @@
+# Alert rules: Prometheus raises an alert when one of these conditions stays true.
+
+groups:
+  - name: glossary-alerts
+    rules:
+      # Fires when the app is down (Prometheus cannot reach /metrics).
+      - alert: GlossaryApiDown
+        expr: up{job="glossary-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "The glossary API is not responding"
+
+      # Fires when users keep asking for words that are not in the glossary.
+      - alert: ManyNotFoundErrors
+        expr: sum(rate(glossary_requests_total{status="404"}[1m])) > 0.2
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 0.2 'not found' errors per second for 1 minute"

@@ -24,4 +24,5 @@ EXPOSE 8000
 
 # 7. The command that starts the app when the box is opened.
 #    0.0.0.0 means "accept visitors from outside the box".
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+#    --no-access-log: our own JSON logs already record every request.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

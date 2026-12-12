@@ -1,5 +1,9 @@
 # Starts the whole system with one command:  docker compose up --build
-# For now it starts only the app. Later we will add Prometheus and Grafana here.
+#   App:        http://localhost:8000/docs
+#   Prometheus: http://localhost:9090
+#   Grafana:    http://localhost:3000/d/glossary-api
+#   Loki:       inside Grafana (Explore -> Loki)
+#   Alloy:      http://localhost:12345
 
 services:
   app:
@@ -9,9 +13,57 @@ services:
       - "8000:8000"          # laptop port 8000 -> box port 8000
     environment:
       STUDENT_NAME: "Lilian Alsrayri"
+      FAILURE_RATE: "0.05"   # 5% of word lookups fail on purpose, to show ERROR logs
     healthcheck:             # Docker asks /health every 15 seconds
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 15s
       timeout: 3s
       retries: 3
     restart: unless-stopped  # if the app crashes, Docker starts it again
+
+  prometheus:                # collects the numbers from the app's /metrics
+    image: prom/prometheus:v3.1.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    depends_on:
+      - app
+
+  grafana:                   # draws the dashboard from Prometheus's numbers
+    image: grafana/grafana:11.4.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      # Local demo only: anyone on this laptop can view dashboards without logging in.
+      # To edit, log in with Grafana's default admin / admin (it asks you to change it).
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/glossary-dashboard.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+      - loki
+
+  loki:                      # stores the log lines and lets Grafana search them
+    image: grafana/loki:3.3.2
+    container_name: loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml   # Loki's built-in single-machine settings
+
+  alloy:                     # collects the app's logs from Docker and sends them to Loki
+    image: grafana/alloy:v1.5.1
+    container_name: alloy
+    ports:
+      - "12345:12345"        # Alloy's own web page, to check the log pipeline
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # lets Alloy read container logs
+    command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
+    depends_on:
+      - loki

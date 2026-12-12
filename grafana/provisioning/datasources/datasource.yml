@@ -1,0 +1,18 @@
+# Tells Grafana where to read data from.
+apiVersion: 1
+
+datasources:
+  # Numbers (metrics) come from Prometheus.
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+
+  # Log lines come from Loki.
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
